@@ -1,4 +1,6 @@
 import "server-only";
+import { getHistoryForTable } from "@/lib/queries/statistics";
+import { compareSeries } from "@/lib/series-comparison";
 import type { KosisDim, KosisPoint, KosisSeries } from "@/lib/kosis-types";
 
 export type { KosisDim, KosisPoint, KosisSeries };
@@ -538,7 +540,6 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
    * Number() 만 쓰면 이런 값이 전부 NaN 이 되어 화면이 "—" 로 채워집니다.
    */
   const RE_HHMM = /^(\d+)\s*:\s*(\d{1,2})$/;
-  let durationSeen = false;
 
   const parseDT = (dt: string | undefined): { value: number | null; text: string | null } => {
     const s = (dt ?? "").trim();
@@ -546,7 +547,6 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
 
     const m = RE_HHMM.exec(s);
     if (m) {
-      durationSeen = true;
       return { value: Number(m[1]) * 60 + Number(m[2]), text: `${m[1]}시간 ${m[2]}분` };
     }
 
@@ -645,11 +645,19 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
    * 실제 계열은 <아파트> 여서 서로 어긋납니다. 그런 표시는 없느니만 못합니다. */
   const first = picked[0] as Record<string, unknown> | undefined;
   for (const d of dims) {
-    if (d.chosen !== "all") continue;
-    const actual = first?.[`C${d.slot}_NM`];
-    d.chosenName = typeof actual === "string" && actual !== "" ? `${actual}(자동 선택)` : "전체 분류";
+    const code = first?.[`C${d.slot}`];
+    const name = first?.[`C${d.slot}_NM`];
+    d.chosen = typeof code === "string" && code !== "" ? code : "미확인";
+    d.chosenName = typeof name === "string" && name !== "" ? name : "미확인";
   }
   const points: KosisPoint[] = toPoints(picked);
+  const observations = picked.filter((row) => String(row.PRD_DE ?? "") !== "");
+  const durations = observations.map((row) => RE_HHMM.test((row.DT ?? "").trim()));
+  const isDuration = durations.length > 0 && durations.every(Boolean);
+  const units = observations.map((row, index) =>
+    durations[index] ? `시간:${row.UNIT_NM ?? ""}` : row.UNIT_NM,
+  );
+  const history = points.length >= 2 ? await getHistoryForTable(opts.orgId, opts.tblId) : null;
 
   return {
     orgId: opts.orgId,
@@ -660,8 +668,10 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
     points,
     seriesTotal: groups.size,
     seriesNote,
-    isDuration: durationSeen,
+    isDuration,
     dims,
+    itemCode: picked[0]?.ITM_ID ?? null,
+    comparison: compareSeries(points, units, prdSe, history),
     prdSeUsed: prdSe,
     availablePrd,
     error: points.length === 0 ? "값이 비어 있습니다" : null,

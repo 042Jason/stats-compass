@@ -46,6 +46,9 @@ export function toTimelineItem(row: StatisticHistoryRow | StatisticEventRow): Ti
     type: pick<string>(r, TYPE_KEYS),
     sourceUrl: pick<string>(r, URL_KEYS),
     statisticId: pick<string>(r, ["statistic_id"]),
+    effectiveFrom: typeof r.effective_from === "string" ? r.effective_from : null,
+    effectiveTo: typeof r.effective_to === "string" ? r.effective_to : null,
+    seriesBreak: typeof r.series_break === "boolean" ? r.series_break : null,
   };
 }
 

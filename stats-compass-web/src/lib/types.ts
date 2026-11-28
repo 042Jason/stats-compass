@@ -141,6 +141,9 @@ export interface TimelineItem {
   type: string | null;
   sourceUrl: string | null;
   statisticId: string | null;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  seriesBreak?: boolean | null;
 }
 
 export interface SearchHit {

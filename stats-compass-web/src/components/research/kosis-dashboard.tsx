@@ -226,9 +226,7 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
           {ok.map((s) => {
             const pts = s.points;
             const last = pts[pts.length - 1];
-            const prev = pts.length > 1 ? pts[pts.length - 2] : null;
-            const diff =
-              last?.value != null && prev?.value != null ? last.value - prev.value : null;
+            const comparison = s.comparison;
             const max = Math.max(...pts.map((p) => Math.abs(p.value ?? 0)), 1);
             const url = kosisTableUrl(s.orgId, s.tblId);
 
@@ -258,7 +256,8 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
                 )}
                 {s.dims.length > 0 && (
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    분류 {s.dims.map((d) => `${d.name}=${d.chosenName}`).join(" · ")}
+                    분류 {s.dims.map((d) => `${d.name}=${d.chosenName} (${d.chosen})`).join(" · ")}
+                    {s.itemCode && ` · 항목 ${s.itemCode}`}
                   </p>
                 )}
                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -281,22 +280,34 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
                   </span>
                   {last && (
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {formatPeriod(last.period, prdSe)}
+                      {formatPeriod(last.period, s.prdSeUsed)}
                     </span>
                   )}
                 </div>
-                {diff !== null && (
+                {comparison?.status === "comparable" && (
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    직전 시점 대비 {diff > 0 ? "+" : ""}
-                    {fmt(diff)} {s.isDuration ? "분" : (s.unit ?? "")}
+                    직전 시점 대비 {comparison.difference > 0 ? "+" : ""}
+                    {fmt(comparison.difference)} {s.isDuration ? "분" : (s.unit ?? "")}
+                    {comparison.rate !== null && ` (${fmt(comparison.rate)}%)`}
                   </p>
+                )}
+                {comparison?.status === "break" && (
+                  <p className="mt-0.5 text-xs text-amber-700">
+                    개편 구간으로 비교 보류 · {comparison.date} · {comparison.title}
+                  </p>
+                )}
+                {(!comparison || comparison.status === "unknown") && (
+                  <p className="mt-0.5 text-xs text-amber-700">비교 가능 여부 미확인</p>
+                )}
+                {comparison?.status === "invalid" && (
+                  <p className="mt-0.5 text-xs text-amber-700">시점·단위·관측값 확인 필요 · 비교 보류</p>
                 )}
 
                 <ul className="mt-3 space-y-1 border-t border-border pt-3">
                   {pts.map((p) => (
                     <li key={p.period} className="flex items-center gap-2 text-xs">
                       <span className="w-16 shrink-0 tabular-nums text-muted-foreground">
-                        {formatPeriod(p.period, prdSe)}
+                        {formatPeriod(p.period, s.prdSeUsed)}
                       </span>
                       <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                         <span
@@ -318,10 +329,7 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
 
       {ok.length > 0 && (
         <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 text-xs leading-6 text-amber-950">
-          <strong>시점을 이어 볼 때</strong> — 조사에는 표본·모집단·분류체계 개편이 있습니다. 개편
-          전후는 정의가 달라 하나의 시계열로 해석하면 안 되는 구간이 생깁니다. 위 막대는 KOSIS
-          원본 값을 그대로 늘어놓은 것일 뿐 개편 여부를 판정하지 않습니다. 증감을 인용하실 때는
-          해당 통계표의 조사연혁을 확인하세요.
+          <strong>시점을 이어 볼 때</strong> · 개편 구간과 확인되지 않은 비교는 카드에 표시합니다.
           <br />
           출처: 국가통계포털(KOSIS) · 각 카드 제목이 원 통계표로 연결됩니다.
         </div>

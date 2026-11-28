@@ -262,6 +262,21 @@ export async function getHistoryForStatistic(statisticId: string): Promise<Query
   return optionalTimeline("statistic_history", statisticId, 200);
 }
 
+export async function getHistoryForTable(orgId: string, tblId: string): Promise<TimelineItem[] | null> {
+  const tables = await safe<Pick<StatisticTableRow, "statistic_id">[]>(() =>
+    getSupabase().from("statistic_tables").select("statistic_id")
+      .eq("kosis_org_id", orgId).eq("kosis_tbl_id", tblId).limit(2),
+  );
+  if (tables.error !== null || tables.data.length !== 1) return null;
+  const statisticId = tables.data[0].statistic_id;
+  const owner = await safe<Pick<StatisticRow, "id">[]>(() =>
+    getSupabase().from("statistics").select("id").eq("id", statisticId).or(NOT_MERGED).limit(1),
+  );
+  if (owner.error !== null || owner.data.length !== 1) return null;
+  const history = await getHistoryForStatistic(statisticId);
+  return history.error === null && history.data.length < 200 ? history.data : null;
+}
+
 export async function getEventsForStatistic(statisticId: string): Promise<QueryResult<TimelineItem[]>> {
   return optionalTimeline("statistic_events", statisticId, 100);
 }

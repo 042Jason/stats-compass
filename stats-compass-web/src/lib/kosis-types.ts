@@ -54,8 +54,15 @@ export interface KosisSeries {
   prdSeUsed: string;
   /** 이 표가 수록하는 주기들 */
   availablePrd: string[];
+  itemCode?: string | null;
+  comparison?: SeriesComparison;
   error: string | null;
 }
+
+export type SeriesComparison =
+  | { status: "comparable"; difference: number; rate: number | null }
+  | { status: "break"; date: string; title: string }
+  | { status: "unknown" | "invalid" };
 
 /** 주기 코드 → 사람이 읽는 말 */
 export const PRD_LABEL: Record<string, string> = {
