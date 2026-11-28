@@ -227,6 +227,7 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
             const pts = s.points;
             const last = pts[pts.length - 1];
             const comparison = s.comparison;
+            const differenceUnit = s.isDuration ? "분" : s.unit === "%" ? "%p" : (s.unit ?? "");
             const max = Math.max(...pts.map((p) => Math.abs(p.value ?? 0)), 1);
             const url = kosisTableUrl(s.orgId, s.tblId);
 
@@ -287,7 +288,7 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
                 {comparison?.status === "comparable" && (
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     직전 시점 대비 {comparison.difference > 0 ? "+" : ""}
-                    {fmt(comparison.difference)} {s.isDuration ? "분" : (s.unit ?? "")}
+                    {fmt(comparison.difference)} {differenceUnit}
                     {comparison.rate !== null && ` (${fmt(comparison.rate)}%)`}
                   </p>
                 )}

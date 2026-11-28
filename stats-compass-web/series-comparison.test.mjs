@@ -13,7 +13,8 @@ assert.equal(compareSeries(annual, units, "Y", null).status, "unknown");
 assert.equal(compareSeries(annual, units, "Y", [change("2024", null)]).status, "unknown");
 assert.equal(compareSeries(annual, ["명", "가구"], "Y", []).status, "invalid");
 assert.equal(compareSeries([annual[0], annual[0]], units, "Y", []).status, "invalid");
-assert.deepEqual(compareSeries([point("2023", 0), annual[1]], units, "Y", [change("2024", false)]),
+assert.equal(compareSeries(annual, units, "Y", [change("2000-01-01", false, "2023-12-31")]).status, "unknown");
+assert.deepEqual(compareSeries([point("2023", 0), annual[1]], units, "Y", [change("2023", false)]),
   { status: "comparable", difference: 30, rate: null });
 for (const [frequency, periods, date] of [
   ["M", ["202312", "202401"], "2024-01-01"],

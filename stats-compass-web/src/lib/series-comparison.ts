@@ -50,7 +50,8 @@ export function compareSeries(
   const to = periodRange(latest.period, frequency);
   if (!from || !to || from[1] !== to[0]) return { status: "invalid" };
 
-  let unknown = !history?.length;
+  let unknown = false;
+  let covered = false;
   for (const item of history ?? []) {
     const start = dateNumber(item.effectiveFrom);
     const end = dateNumber(item.effectiveTo);
@@ -60,11 +61,12 @@ export function compareSeries(
     }
     if (start >= to[1] || (end !== null && end < from[0])) continue;
     if (item.seriesBreak === true && start > from[0]) {
-      return { status: "break", date: item.effectiveFrom!, title: item.title };
+      return { status: "break", date: item.effectiveFrom ?? "", title: item.title };
     }
     if (item.seriesBreak == null) unknown = true;
+    else if (start <= from[0] && (end === null || end >= to[1] - 86_400_000)) covered = true;
   }
-  if (unknown) return { status: "unknown" };
+  if (unknown || !covered) return { status: "unknown" };
   const difference = latest.value - previous.value;
   const rate = previous.value === 0 ? null : (difference / previous.value) * 100;
   if (!Number.isFinite(difference) || (rate !== null && !Number.isFinite(rate))) return { status: "invalid" };
