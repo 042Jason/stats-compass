@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (!question) return NextResponse.json({ error: "질문이 비어 있습니다" }, { status: 400 });
 
   // toRagResult 의 표 정규화를 그대로 씁니다. 파싱 규칙을 두 벌 두지 않습니다.
-  const tables = toRagResult({ tables: b.tables }).tables;
+  const tables = toRagResult({ tables: Array.isArray(b.tables) ? b.tables.slice(0, 18) : [] }).tables;
   if (tables.length === 0) {
     return NextResponse.json({ order: [], reasons: {}, focus: null, error: null });
   }
