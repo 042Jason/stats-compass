@@ -55,6 +55,7 @@ export interface KosisSeries {
   /** 이 표가 수록하는 주기들 */
   availablePrd: string[];
   itemCode?: string | null;
+  selection?: "model" | "automatic";
   comparison?: SeriesComparison;
   error: string | null;
 }

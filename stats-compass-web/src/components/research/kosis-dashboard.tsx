@@ -249,7 +249,7 @@ export function KosisDashboard({ tables }: { tables: RagTable[] }) {
                 </h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   계열 <span className="font-medium text-foreground/75">{s.seriesName}</span>
-                  {s.seriesTotal > 1 && ` · 응답 ${s.seriesTotal}개 계열 중 총계에 가장 가까운 하나`}
+                  {s.selection === "model" ? " · 모델 선택" : " · 자동 선택"}
                 </p>
                 {s.seriesNote && (
                   <p className="mt-0.5 text-xs text-amber-700">{s.seriesNote}</p>

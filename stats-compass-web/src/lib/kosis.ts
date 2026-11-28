@@ -1,6 +1,7 @@
 import "server-only";
 import { getHistoryForTable } from "@/lib/queries/statistics";
 import { compareSeries } from "@/lib/series-comparison";
+import { selectClassification } from "@/lib/kosis-selection";
 import type { KosisDim, KosisPoint, KosisSeries } from "@/lib/kosis-types";
 
 export type { KosisDim, KosisPoint, KosisSeries };
@@ -276,6 +277,8 @@ interface DataRow {
 }
 
 export interface FetchOpts {
+  /** 서버가 후보 확인을 마친 뒤 전달하는 질문입니다. */
+  question?: string;
   orgId: string;
   tblId: string;
   /**
@@ -383,6 +386,7 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
 
   /* ① 구조를 먼저 읽습니다 — objL 슬롯이 몇 개인지 알아야 호출이 됩니다. */
   const meta = await getTableMeta(opts.orgId, opts.tblId, needPrdMeta);
+  const selection = opts.question ? await selectClassification(opts.question, meta) : null;
 
   /* ② 축마다 넣을 값을 고릅니다 — "계" 가 있으면 그것, 없으면 ALL.
    *
@@ -390,7 +394,9 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
    * 재시도하면 축 수를 몰라도 결국 맞는 조합을 찾습니다. 메타는 "계" 코드를
    * 골라 응답을 작게 만드는 최적화지, 없으면 안 되는 것이 아닙니다. */
   const dims: KosisDim[] = meta.dims.map((d, i) => {
-    const total = d.values.find((v) => isTotalName(v.name));
+    const total = selection
+      ? d.values.find(({ id }) => id === selection.dimensionCodes[i])
+      : d.values.find((v) => isTotalName(v.name));
     return {
       slot: i + 1,
       objId: d.objId,
@@ -414,7 +420,7 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
     orgId: opts.orgId,
     tblId: opts.tblId,
     // 개발가이드 2.2.2.1: "항목과 분류별 전체선택시 'all'" — 소문자입니다.
-    itmId: "all",
+    itmId: selection?.itemCode ?? "all",
     prdSe,
     newEstPrdCnt: String(opts.count ?? 5),
   };
@@ -453,11 +459,11 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
 
   const seen = new Set<string>();
   const attempts: Array<Record<string, string>> = [];
-  for (const a of dims.length > 0
+  for (const a of selection ? [byChosen] : dims.length > 0
     ? [byChosen, byFirst, byFirstAlways, ...progressive]
     : progressive) {
     const sig = JSON.stringify(a);
-    if (Object.keys(a).length === 0 || seen.has(sig)) continue;
+    if ((!selection && Object.keys(a).length === 0) || seen.has(sig)) continue;
     seen.add(sig);
     attempts.push(a);
   }
@@ -510,14 +516,19 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
     };
   }
 
-  const rows = raw as DataRow[];
+  const rows = (raw as DataRow[]).filter((row) => !selection ||
+    (row.ITM_ID === selection.itemCode &&
+      selection.dimensionCodes.every((code, index) =>
+        [row.C1, row.C2, row.C3, row.C4, row.C5, row.C6, row.C7, row.C8][index] === code,
+      )),
+  );
   if (rows.length === 0) {
     return {
       ...base,
       dims,
       prdSeUsed: prdSe,
       availablePrd,
-      error: `${prdSe} 주기의 수록 자료가 없습니다`,
+      error: selection ? "선택한 항목·분류와 일치하는 관측값이 없습니다." : `${prdSe} 주기의 수록 자료가 없습니다`,
     };
   }
 
@@ -671,6 +682,7 @@ export async function fetchKosisSeries(opts: FetchOpts): Promise<KosisSeries> {
     isDuration,
     dims,
     itemCode: picked[0]?.ITM_ID ?? null,
+    selection: selection ? "model" : "automatic",
     comparison: compareSeries(points, units, prdSe, history),
     prdSeUsed: prdSe,
     availablePrd,

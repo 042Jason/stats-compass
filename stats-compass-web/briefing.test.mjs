@@ -34,6 +34,7 @@ globalThis.fetch = async (url, request) => {
 process.env.OPENAI_API_KEY = "synthetic-test-only";
 const { selectBriefingTables } = await import("./src/lib/answer.ts");
 const { rankTables } = await import("./src/lib/rank-tables.ts");
+const { selectClassification } = await import("./src/lib/kosis-selection.ts");
 
 const selection = await selectBriefingTables(question, EMPTY_SLOTS, rag);
 const prompt = JSON.parse(body.messages[1].content);
@@ -57,6 +58,22 @@ mock = express({ content: marker, tool_calls: [{ function: { name: "unknown", ar
 assert.deepEqual((await rankTables(question, tables)).order, [0, 1]);
 mock = express({ tool_calls: [{ function: { name: "order_tables", arguments: '{"order":[99,1,1]}' } }] });
 assert.deepEqual((await rankTables(question, tables)).order, [1, 0]);
+
+const meta = {
+  dims: [{ objId: "A", name: "지역", values: [{ id: "DJ", name: "대전" }] }],
+  items: [{ id: "I1", name: "모의 항목", unit: "명" }],
+  error: null,
+};
+function classification(dimensionCodes) {
+  return express({ tool_calls: [{ function: {
+    name: "select_classification",
+    arguments: JSON.stringify({ itemCode: "I1", dimensionCodes }),
+  } }] });
+}
+mock = classification(["national"]);
+assert.equal(await selectClassification(question, meta), null);
+mock = classification(["DJ"]);
+assert.deepEqual(await selectClassification(question, meta), { itemCode: "I1", dimensionCodes: ["DJ"] });
 
 mock = new Response(null, { status: 503 });
 assert.deepEqual(await selectBriefingTables(question, EMPTY_SLOTS, rag), []);
