@@ -105,7 +105,7 @@ export function compareRuns(questions: readonly QuestionLabels[], before: Evalua
       const row = byKey.get(question.key);
       const expectedTables = question.tables.map(tableKey);
       const actualSurveys = row?.search?.surveyIds ?? [];
-      const searchMode = row?.search ? run.mode : "미측정";
+      const searchMode = row?.search || row?.error ? run.mode : "미측정";
       return {
         key: question.key,
         cohort: question.cohort,
@@ -124,7 +124,41 @@ export function compareRuns(questions: readonly QuestionLabels[], before: Evalua
     });
   }
 
-  return { baseline: BASELINE, before: report(before), after: report(after) };
+  function summarize(rows: ReturnType<typeof report>) {
+    const metrics = ["surveySearch", "tableSearch", "rerank", "fetch"] as const;
+    return (["시드 중복군", "보류군"] as const).map((cohort) => {
+      const group = rows.filter((row) => row.cohort === cohort);
+      return {
+        cohort,
+        total: group.length,
+        metrics: metrics.map((metric) => {
+          const scored = group.map((row) => row[metric]).filter((row) => row.measurement !== "미측정");
+          const count = scored.length;
+          return {
+            metric,
+            measurement: scored[0]?.measurement ?? "미측정",
+            measured: count,
+            unmeasured: group.length - count,
+            mrr: count ? scored.reduce((sum, row) => sum + row.reciprocalRank, 0) / count : null,
+            atK: scored[0]?.atK.map(({ k }, index) => ({
+              k,
+              hitRate: scored.reduce((sum, row) => sum + row.atK[index].hit, 0) / count,
+              recall: scored.reduce((sum, row) => sum + row.atK[index].recall, 0) / count,
+            })) ?? [],
+          };
+        }),
+      };
+    });
+  }
+
+  const baseline = report(before);
+  const revision = report(after);
+  return {
+    baseline: BASELINE,
+    before: baseline,
+    after: revision,
+    summary: { before: summarize(baseline), after: summarize(revision) },
+  };
 }
 
 export function loadSeedQuestions(): string[] {

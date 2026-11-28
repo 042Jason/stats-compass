@@ -5,7 +5,7 @@
   ["education-mode", "학교 밖 교육 중 방문 학습지와 개인 과외의 참여 규모를 비교할 수 있나요?", "school", "초중고 사교육비조사"],
   ["weekly-study-hours", "유료 보충 수업을 듣는 시간은 학생 한 명 기준으로 주당 어느 정도인가요?", "school", "초중고 사교육비조사"],
   ["leave-by-employer-size", "사업체 규모 구간별로 육아휴직에 들어간 직원 수를 보고 싶어요.", "employment", "육아휴직통계"],
-  ["employment-hours", "취업 상태에 있는 사람을 한 주 실제 근무시간 구간으로 나눈 자료가 있나요?", "employment", "경제활동인구조사"],
+  ["employee-tenure", "임금근로자를 현재 직장에서 근속한 기간으로 나눈 인원 분포가 있나요?", "employment", "경제활동인구조사"],
   ["unpaid-family-workers", "급여 없이 가족 사업을 돕는 취업자는 어느 산업에 많이 분포하나요?", "employment", "경제활동인구조사"],
   ["international-marriage", "혼인 신고에서 배우자의 혼인 전 국적을 구분한 건수를 찾고 있어요.", "marriage", "인구동향조사"],
   ["divorce-by-duration", "법적 혼인 기간이 얼마나 됐을 때 이혼했는지 기간별 건수가 있나요?", "marriage", "인구동향조사"],
@@ -15,6 +15,6 @@
   ["unpaid-care-time", "가족을 돌보는 데 쓴 시간을 평일과 주말로 나누어 비교할 수 있나요?", "midlife", "생활시간조사"],
   ["pension-scheme-overlap", "서로 다른 종류의 연금을 동시에 받는 사람을 따로 집계한 자료가 있나요?", "retirement", "연금통계"],
   ["pension-coverage-by-region", "연금 수급자가 고령인구에서 차지하는 비중을 지역별로 보고 싶어요.", "retirement", "연금통계"],
-  ["cause-of-death", "사망 건수를 원사인 분류별로 비교할 수 있는 국가 통계를 찾고 있어요.", null, "사망원인통계"],
+  ["infant-mortality-by-age", "생후 한 달 이전의 사망과 그 이후 첫돌 이전의 사망을 구분해 집계한 자료가 있나요?", null, "사망원인통계"],
   ["death-place", "사망 장소를 의료기관, 주택 등으로 구분해서 집계한 자료가 있나요?", null, "인구동향조사"]
 ]
