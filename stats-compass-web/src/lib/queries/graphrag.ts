@@ -2,7 +2,8 @@ import "server-only";
 import { getSupabase, safe } from "@/lib/supabase/server";
 import { embedQuery } from "@/lib/embedding";
 import { EMPTY_RAG, toRagResult, type RagResult } from "@/lib/graphrag";
-import { EMPTY_SLOTS, parseSlots, titleKeywords, type ResolvedSlots } from "@/lib/slots";
+import { EMPTY_SLOTS, titleKeywords, type ResolvedSlots } from "@/lib/slots";
+import { extractSlots } from "@/lib/slot-extraction";
 
 export interface StageRow {
   key: string;
@@ -67,15 +68,23 @@ export type RagOutcome =
  * 이미 있으므로 코드에 또 두지 않습니다.
  */
 async function resolveSlots(question: string): Promise<ResolvedSlots> {
-  const parsed = parseSlots(question);
-  const out: ResolvedSlots = { ...EMPTY_SLOTS, ...parsed };
-
-  const [ageRes, regionRes] = await Promise.all([
-    parsed.age === null
-      ? Promise.resolve(null)
-      : safe<unknown>(() => getSupabase().rpc("resolve_age", { p_age: parsed.age })),
+  const [parsed, regionRes] = await Promise.all([
+    extractSlots(question),
     safe<unknown>(() => getSupabase().rpc("resolve_region", { p_text: question })),
   ]);
+  const out: ResolvedSlots = {
+    ...EMPTY_SLOTS,
+    age: parsed.age,
+    ageText: parsed.ageText,
+    sex: parsed.sex,
+    sexText: parsed.sexText,
+    topics: parsed.topics.length ? parsed.topics : titleKeywords(question),
+  };
+  const ageRes = await (
+    parsed.age === null
+      ? Promise.resolve(null)
+      : safe<unknown>(() => getSupabase().rpc("resolve_age", { p_age: parsed.age }))
+  );
 
   if (ageRes && ageRes.error === null && ageRes.data && typeof ageRes.data === "object") {
     const d = ageRes.data as { bands?: Array<{ label?: unknown }>; stages?: Array<Record<string, unknown>> };

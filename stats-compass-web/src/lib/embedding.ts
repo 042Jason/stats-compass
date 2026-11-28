@@ -31,10 +31,10 @@ export async function embedQuery(text: string): Promise<EmbedResult> {
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
       body: JSON.stringify({ model: MODEL, input: q, dimensions: DIM }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      const detail = (await res.text()).slice(0, 200);
-      return { vector: null, error: `임베딩 호출 실패 (${res.status}) ${detail}` };
+      return { vector: null, error: `임베딩 호출 실패 (${res.status})` };
     }
     const json = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
     const vector = json.data?.[0]?.embedding;
@@ -42,7 +42,7 @@ export async function embedQuery(text: string): Promise<EmbedResult> {
       return { vector: null, error: "임베딩 응답 형식이 예상과 다릅니다." };
     }
     return { vector, error: null };
-  } catch (e) {
-    return { vector: null, error: e instanceof Error ? e.message : String(e) };
+  } catch {
+    return { vector: null, error: "질문 임베딩 요청을 완료하지 못했습니다." };
   }
 }

@@ -16,10 +16,10 @@ export interface ParsedSlots {
 }
 
 /* "35살", "35 세". "3세대" 같은 말에 걸리지 않도록 뒤에 '대'가 오면 제외합니다. */
-const RE_AGE = /(\d{1,2})\s*[살세](?!대)/;
+const RE_AGE = /(?<!\d)(\d{1,3})\s*[살세](?!대)/;
 /* "30대", "50 대". "20대학생" 같은 말은 제외합니다. */
 const RE_DECADE = /(?:^|[^\d])([1-9]0)\s*대(?!학)/;
-const RE_MALE = /남(자|성|편)?\b|남자|남성/;
+const RE_MALE = /남자|남성|남편|남잔데|(?:^|\s)남(?=\s|$|[,.!?])/;
 const RE_FEMALE = /여(자|성)|아내|와이프/;
 
 export function parseSlots(question: string): ParsedSlots {
@@ -56,7 +56,7 @@ export function parseSlots(question: string): ParsedSlots {
     sexText = f[0];
   } else if (m) {
     sex = "남성";
-    sexText = m[0];
+    sexText = m[0].trim();
   }
 
   return { age, ageText, sex, sexText };
@@ -67,6 +67,7 @@ export interface ResolvedSlots extends ParsedSlots {
   ageBands: string[];
   stages: Array<{ key: string; label: string }>;
   regions: Array<{ code: string; label: string; level: string | null; matched: string | null }>;
+  topics: string[];
 }
 
 export const EMPTY_SLOTS: ResolvedSlots = {
@@ -77,7 +78,54 @@ export const EMPTY_SLOTS: ResolvedSlots = {
   ageBands: [],
   stages: [],
   regions: [],
+  topics: [],
 };
+
+export const SLOT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["age", "region", "sex", "topics"],
+  properties: {
+    age: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      required: ["value", "evidence"],
+      properties: { value: { type: "integer" }, evidence: { type: "string" } },
+    },
+    region: { type: ["string", "null"] },
+    sex: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      required: ["value", "evidence"],
+      properties: { value: { enum: ["남성", "여성"] }, evidence: { type: "string" } },
+    },
+    topics: { type: "array", items: { type: "string" } },
+  },
+} as const;
+
+export function groundedSlots(question: string, response: unknown) {
+  const fallback = parseSlots(question);
+  const evidence = (value: unknown): value is string =>
+    typeof value === "string" && value.trim() !== "" && value.length <= 60 && question.includes(value);
+  const record = response && typeof response === "object" && !Array.isArray(response)
+    ? response as Record<string, unknown>
+    : {};
+  const age = record.age as { value?: unknown; evidence?: unknown } | null | undefined;
+  const ageText = age?.evidence;
+  const validAge = typeof age?.value === "number" && evidence(ageText) && parseSlots(ageText).age === age.value;
+  const sex = record.sex as { value?: unknown; evidence?: unknown } | null | undefined;
+  const sexText = sex?.evidence;
+  const validSex = (sex?.value === "남성" || sex?.value === "여성") &&
+    evidence(sexText) && parseSlots(sexText).sex === sex.value;
+  return {
+    age: validAge ? parseSlots(ageText).age : fallback.age,
+    ageText: validAge ? ageText : fallback.ageText,
+    sex: validSex ? parseSlots(sexText).sex : fallback.sex,
+    sexText: validSex ? sexText : fallback.sexText,
+    region: evidence(record.region) ? record.region : null,
+    topics: Array.isArray(record.topics) ? [...new Set(record.topics.filter(evidence))].slice(0, 6) : [],
+  };
+}
 
 /** 슬롯이 하나라도 잡혔는가 */
 export function hasAnySlot(s: ResolvedSlots): boolean {
