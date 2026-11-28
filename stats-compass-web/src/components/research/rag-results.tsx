@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { AlertTriangle, ArrowRight, Newspaper } from "lucide-react";
 import type { RagResult } from "@/lib/graphrag";
 import type { NewsItem } from "@/lib/queries/graphrag";
@@ -55,12 +56,9 @@ export function RagResults({
 
       {/* 경로를 본 다음 "그래서 어떻게 보면 되는가". 검색과 따로 부르므로
        * 이 칸이 로딩 중이어도 아래 결과 목록은 이미 다 떠 있습니다. */}
-      <AiBriefing
-        key={`${question}|${result.tables.map((t) => t.tblId ?? "").join(",")}`}
-        question={question}
-        slots={slots}
-        result={result}
-      />
+      <Suspense fallback={<p className="text-sm text-muted-foreground">먼저 볼 표를 확인하는 중…</p>}>
+        <AiBriefing question={question} slots={slots} result={result} />
+      </Suspense>
 
       {/* 검색 진입점 — GraphRAG 의 1단계를 그대로 보여 줍니다 */}
       {result.seeds.length > 0 && (
