@@ -1,6 +1,12 @@
 import "server-only";
 import type { TableMeta } from "@/lib/kosis";
 
+// OPENROUTER_API_KEY 가 있으면 OpenRouter로, 없으면 OpenAI로 직접 호출합니다.
+const viaOpenRouter = () => Boolean(process.env.OPENROUTER_API_KEY);
+const llmKey = () => process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY;
+const llmBase = () => (viaOpenRouter() ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1");
+const chatModel = () => process.env.OPENAI_MODEL ?? (viaOpenRouter() ? "openai/gpt-4o-mini" : "gpt-4o-mini");
+
 export interface ClassificationChoice {
   itemCode: string;
   dimensionCodes: string[];
@@ -18,18 +24,18 @@ export function validateClassification(value: unknown, meta: TableMeta): Classif
 }
 
 export async function selectClassification(question: string, meta: TableMeta): Promise<ClassificationChoice | null> {
-  const key = process.env.OPENAI_API_KEY;
+  const key = llmKey();
   if (!key || meta.error || !meta.items.length || meta.dims.some(({ values }) => !values.length)) return null;
   if (meta.items.length + meta.dims.reduce((size, axis) => size + axis.values.length, 0) > 300) return null;
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch(`${llmBase()}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
       cache: "no-store",
       signal: AbortSignal.timeout(3_000),
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+        model: chatModel(),
         max_tokens: 180,
         tools: [{
           type: "function",
