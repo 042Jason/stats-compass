@@ -1,19 +1,25 @@
 import "server-only";
 import { groundedSlots, SLOT_SCHEMA } from "@/lib/slots";
 
+// OPENROUTER_API_KEY 가 있으면 OpenRouter로, 없으면 OpenAI로 직접 호출합니다.
+const viaOpenRouter = () => Boolean(process.env.OPENROUTER_API_KEY);
+const llmKey = () => process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY;
+const llmBase = () => (viaOpenRouter() ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1");
+const chatModel = () => process.env.OPENAI_MODEL ?? (viaOpenRouter() ? "openai/gpt-4o-mini" : "gpt-4o-mini");
+
 export async function extractSlots(question: string) {
   const fallback = () => groundedSlots(question, null);
-  const key = process.env.OPENAI_API_KEY;
+  const key = llmKey();
   if (!key) return fallback();
 
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch(`${llmBase()}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
       cache: "no-store",
       signal: AbortSignal.timeout(1_500),
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+        model: chatModel(),
         max_tokens: 250,
         response_format: {
           type: "json_schema",
