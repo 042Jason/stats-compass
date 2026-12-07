@@ -1,6 +1,12 @@
 import "server-only";
 import type { RagTable } from "@/lib/graphrag";
 
+// OPENROUTER_API_KEY 가 있으면 OpenRouter로, 없으면 OpenAI로 직접 호출합니다.
+const viaOpenRouter = () => Boolean(process.env.OPENROUTER_API_KEY);
+const llmKey = () => process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY;
+const llmBase = () => (viaOpenRouter() ? "https://openrouter.ai/api/v1" : "https://api.openai.com/v1");
+const chatModel = () => process.env.OPENAI_MODEL ?? (viaOpenRouter() ? "openai/gpt-4o-mini" : "gpt-4o-mini");
+
 /**
  * 찾아낸 통계표를 <질문에 맞는 순서>로 다시 늘어놓습니다.
  *
@@ -20,8 +26,6 @@ import type { RagTable } from "@/lib/graphrag";
  * 흔합니다. 0부터 시작하는 번호는 틀릴 여지가 훨씬 적고 검증도 쉽습니다.
  */
 
-const ENDPOINT = "https://api.openai.com/v1/chat/completions";
-const MODEL = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
 
 const SYSTEM = `당신은 통계 사서입니다. 이용자의 질문을 읽고, 이미 찾아 둔 통계표 목록을 먼저 열어야 할 순서로 정리합니다.
 
@@ -96,17 +100,17 @@ export async function rankTables(question: string, tables: RagTable[]): Promise<
 
   if (n < 2) return fallback(null);
 
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return fallback("OPENAI_API_KEY 가 없습니다.");
+  const key = llmKey();
+  if (!key) return fallback("OPENROUTER_API_KEY 또는 OPENAI_API_KEY 가 없습니다.");
 
   try {
-    const res = await fetch(ENDPOINT, {
+    const res = await fetch(`${llmBase()}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
       cache: "no-store",
       signal: AbortSignal.timeout(20_000),
       body: JSON.stringify({
-        model: MODEL,
+        model: chatModel(),
         temperature: 0,
         max_tokens: 600,
         tools: [{
